@@ -1,0 +1,459 @@
+{
+  "schema_version": 1,
+  "dataset": "datapilot/data/sales_demo.db",
+  "fixture_origin": "offline_handwritten_benchmark_not_qwen_generated",
+  "description": "离线 Text-to-SQL 基准夹具。fixture_sql 仅用于验证工具校验、查询结果和纠错规则，不是 Qwen 实际生成的 SQL。",
+  "cases": [
+    {
+      "id": "Q01",
+      "category": "simple_aggregate",
+      "user_request": "查询所有产品类别",
+      "kind": "query",
+      "fixture_sql": "SELECT category_id, category_name, level FROM dim_product_category ORDER BY category_id",
+      "standard_sql": "SELECT category_id AS id, category_name AS category, level AS category_level FROM dim_product_category ORDER BY category_id",
+      "expected_row_count": 11
+    },
+    {
+      "id": "Q02",
+      "category": "group_sort_region_sales",
+      "user_request": "查询各地区销售额，并按照销售额从高到低排序",
+      "kind": "query",
+      "fixture_sql": "SELECT r.region_name, ROUND(SUM(i.line_total), 2) AS sales_amount FROM fact_sales_item AS i JOIN fact_sales_order AS o ON o.order_id = i.order_id JOIN dim_region AS r ON r.region_id = o.region_id GROUP BY r.region_id, r.region_name ORDER BY sales_amount DESC, r.region_name ASC",
+      "standard_sql": "SELECT r.region_name, ROUND(SUM(o.total_amount), 2) AS sales_amount FROM fact_sales_order AS o JOIN dim_region AS r ON r.region_id = o.region_id GROUP BY r.region_id, r.region_name ORDER BY sales_amount DESC, r.region_name ASC",
+      "expected_row_count": 5
+    },
+    {
+      "id": "Q03",
+      "category": "recent_three_months",
+      "user_request": "查询最近三个月的月度销售额",
+      "kind": "query",
+      "fixture_sql": "WITH latest AS (SELECT MAX(d.full_date) AS max_order_date FROM fact_sales_order AS o JOIN dim_date AS d ON d.date_id = o.order_date_id) SELECT substr(d.full_date, 1, 7) AS month_key, ROUND(SUM(i.line_total), 2) AS sales_amount FROM fact_sales_item AS i JOIN fact_sales_order AS o ON o.order_id = i.order_id JOIN dim_date AS d ON d.date_id = o.order_date_id CROSS JOIN latest WHERE d.full_date >= date(latest.max_order_date, 'start of month', '-2 months') AND d.full_date <= latest.max_order_date GROUP BY substr(d.full_date, 1, 7) ORDER BY month_key",
+      "standard_sql": "WITH latest AS (SELECT MAX(d.full_date) AS max_order_date FROM fact_sales_order AS o JOIN dim_date AS d ON d.date_id = o.order_date_id) SELECT strftime('%Y-%m', d.full_date) AS month_key, ROUND(SUM(i.line_total), 2) AS sales_amount FROM fact_sales_item AS i JOIN fact_sales_order AS o ON o.order_id = i.order_id JOIN dim_date AS d ON d.date_id = o.order_date_id CROSS JOIN latest WHERE d.full_date >= date(latest.max_order_date, 'start of month', '-2 months') AND d.full_date <= latest.max_order_date GROUP BY strftime('%Y-%m', d.full_date) ORDER BY month_key",
+      "expected_row_count": 3,
+      "expected_assertions": [
+        {
+          "type": "first_row_value",
+          "column": "month_key",
+          "expected": "2026-10"
+        }
+      ]
+    },
+    {
+      "id": "Q04",
+      "category": "top_n_product_quantity",
+      "user_request": "查询销量最高的五种商品",
+      "kind": "query",
+      "fixture_sql": "SELECT p.product_name, SUM(i.quantity) AS total_quantity FROM fact_sales_item AS i JOIN dim_product AS p ON p.product_id = i.product_id GROUP BY p.product_id, p.product_name ORDER BY total_quantity DESC, p.product_name ASC LIMIT 5",
+      "standard_sql": "SELECT p.product_name, SUM(i.quantity) AS total_quantity FROM fact_sales_item AS i JOIN dim_product AS p ON p.product_id = i.product_id GROUP BY p.product_id, p.product_name ORDER BY SUM(i.quantity) DESC, p.product_name ASC LIMIT 5",
+      "expected_row_count": 5
+    },
+    {
+      "id": "Q05",
+      "category": "category_sales_share",
+      "user_request": "查询各产品类别的销售额占比",
+      "kind": "query",
+      "fixture_sql": "WITH category_sales AS (SELECT c.category_id, c.category_name, SUM(i.line_total) AS sales_amount FROM fact_sales_item AS i JOIN dim_product AS p ON p.product_id = i.product_id JOIN dim_product_category AS c ON c.category_id = p.category_id GROUP BY c.category_id, c.category_name), total_sales AS (SELECT SUM(sales_amount) AS total_amount FROM category_sales) SELECT c.category_name, ROUND(c.sales_amount, 2) AS sales_amount, ROUND(c.sales_amount * 100.0 / t.total_amount, 2) AS share_pct FROM category_sales AS c CROSS JOIN total_sales AS t ORDER BY c.sales_amount DESC, c.category_name ASC",
+      "standard_sql": "SELECT c.category_name, ROUND(SUM(i.line_total), 2) AS sales_amount, ROUND(SUM(i.line_total) * 100.0 / (SELECT SUM(i2.line_total) FROM fact_sales_item AS i2), 2) AS share_pct FROM fact_sales_item AS i JOIN dim_product AS p ON p.product_id = i.product_id JOIN dim_product_category AS c ON c.category_id = p.category_id GROUP BY c.category_id, c.category_name ORDER BY SUM(i.line_total) DESC, c.category_name ASC",
+      "expected_assertions": [
+        {
+          "type": "column_sum_close",
+          "column": "share_pct",
+          "expected": 100.0,
+          "tolerance": 0.5
+        }
+      ]
+    },
+    {
+      "id": "Q06",
+      "category": "total_sales_metric",
+      "user_request": "查询总销售额",
+      "kind": "query",
+      "fixture_sql": "SELECT ROUND(SUM(total_amount), 2) AS total_sales FROM fact_sales_order",
+      "standard_sql": "SELECT ROUND(SUM(line_total), 2) AS total_sales FROM fact_sales_item",
+      "expected_row_count": 1
+    },
+    {
+      "id": "Q07",
+      "category": "total_quantity_metric",
+      "user_request": "查询总销售数量",
+      "kind": "query",
+      "fixture_sql": "SELECT SUM(quantity) AS total_quantity FROM fact_sales_item",
+      "standard_sql": "SELECT SUM(i.quantity) AS total_quantity FROM fact_sales_item AS i",
+      "expected_row_count": 1
+    },
+    {
+      "id": "Q08",
+      "category": "order_count_metric",
+      "user_request": "查询订单数量",
+      "kind": "query",
+      "fixture_sql": "SELECT COUNT(*) AS order_count FROM fact_sales_order",
+      "standard_sql": "SELECT COUNT(DISTINCT o.order_id) AS order_count FROM fact_sales_order AS o JOIN fact_sales_item AS i ON i.order_id = o.order_id",
+      "expected_row_count": 1
+    },
+    {
+      "id": "Q09",
+      "category": "average_order_amount_metric",
+      "user_request": "查询平均订单金额",
+      "kind": "query",
+      "fixture_sql": "SELECT ROUND(AVG(total_amount), 2) AS average_order_amount FROM fact_sales_order",
+      "standard_sql": "WITH order_amounts AS (SELECT o.order_id, MAX(o.total_amount) AS total_amount FROM fact_sales_order AS o JOIN fact_sales_item AS i ON i.order_id = o.order_id GROUP BY o.order_id) SELECT ROUND(AVG(total_amount), 2) AS average_order_amount FROM order_amounts",
+      "expected_row_count": 1
+    },
+    {
+      "id": "Q10",
+      "category": "monthly_trend",
+      "user_request": "查询每月销售额变化趋势",
+      "kind": "query",
+      "fixture_sql": "SELECT strftime('%Y-%m', d.full_date) AS month_key, ROUND(SUM(i.line_total), 2) AS sales_amount FROM fact_sales_item AS i JOIN fact_sales_order AS o ON o.order_id = i.order_id JOIN dim_date AS d ON d.date_id = o.order_date_id GROUP BY strftime('%Y-%m', d.full_date) ORDER BY month_key",
+      "standard_sql": "SELECT substr(d.full_date, 1, 7) AS month_key, ROUND(SUM(i.line_total), 2) AS sales_amount FROM fact_sales_item AS i JOIN fact_sales_order AS o ON o.order_id = i.order_id JOIN dim_date AS d ON d.date_id = o.order_date_id GROUP BY substr(d.full_date, 1, 7) ORDER BY month_key",
+      "expected_row_count": 36
+    },
+    {
+      "id": "Q11",
+      "category": "multi_table_join",
+      "user_request": "按客户类型统计销售额",
+      "kind": "query",
+      "fixture_sql": "SELECT c.segment, ROUND(SUM(i.line_total), 2) AS sales_amount FROM fact_sales_item AS i JOIN fact_sales_order AS o ON o.order_id = i.order_id JOIN dim_customer AS c ON c.customer_id = o.customer_id GROUP BY c.segment ORDER BY sales_amount DESC, c.segment ASC",
+      "standard_sql": "SELECT c.segment, ROUND(SUM(o.total_amount), 2) AS sales_amount FROM fact_sales_order AS o JOIN dim_customer AS c ON c.customer_id = o.customer_id GROUP BY c.segment ORDER BY SUM(o.total_amount) DESC, c.segment ASC",
+      "expected_row_count": 3
+    },
+    {
+      "id": "Q12",
+      "category": "region_order_metrics",
+      "user_request": "统计各地区的销售额和订单数量",
+      "kind": "query",
+      "fixture_sql": "SELECT r.region_name, ROUND(SUM(i.line_total), 2) AS sales_amount, COUNT(DISTINCT o.order_id) AS order_count FROM fact_sales_item AS i JOIN fact_sales_order AS o ON o.order_id = i.order_id JOIN dim_region AS r ON r.region_id = o.region_id GROUP BY r.region_id, r.region_name ORDER BY sales_amount DESC, r.region_name ASC",
+      "standard_sql": "SELECT r.region_name, ROUND(SUM(o.total_amount), 2) AS sales_amount, COUNT(DISTINCT o.order_id) AS order_count FROM fact_sales_order AS o JOIN dim_region AS r ON r.region_id = o.region_id GROUP BY r.region_id, r.region_name ORDER BY SUM(o.total_amount) DESC, r.region_name ASC",
+      "expected_row_count": 5
+    },
+    {
+      "id": "Q13",
+      "category": "top_n_category_sales",
+      "user_request": "查询销售额最高的三个产品类别",
+      "kind": "query",
+      "fixture_sql": "SELECT c.category_name, ROUND(SUM(i.line_total), 2) AS sales_amount FROM fact_sales_item AS i JOIN dim_product AS p ON p.product_id = i.product_id JOIN dim_product_category AS c ON c.category_id = p.category_id GROUP BY c.category_id, c.category_name ORDER BY sales_amount DESC, c.category_name ASC LIMIT 3",
+      "standard_sql": "WITH category_sales AS (SELECT c.category_id, c.category_name, SUM(i.line_total) AS sales_amount FROM fact_sales_item AS i JOIN dim_product AS p ON p.product_id = i.product_id JOIN dim_product_category AS c ON c.category_id = p.category_id GROUP BY c.category_id, c.category_name) SELECT category_name, ROUND(sales_amount, 2) AS sales_amount FROM category_sales ORDER BY sales_amount DESC, category_name ASC LIMIT 3",
+      "expected_row_count": 3
+    },
+    {
+      "id": "Q14",
+      "category": "cte_aggregation",
+      "user_request": "使用 CTE 查询季度销售额",
+      "kind": "query",
+      "fixture_sql": "WITH quarterly AS (SELECT d.year, d.quarter, SUM(i.line_total) AS sales_amount FROM fact_sales_item AS i JOIN fact_sales_order AS o ON o.order_id = i.order_id JOIN dim_date AS d ON d.date_id = o.order_date_id GROUP BY d.year, d.quarter) SELECT year, quarter, ROUND(sales_amount, 2) AS sales_amount FROM quarterly ORDER BY year, quarter",
+      "standard_sql": "SELECT d.year, d.quarter, ROUND(SUM(i.line_total), 2) AS sales_amount FROM fact_sales_item AS i JOIN fact_sales_order AS o ON o.order_id = i.order_id JOIN dim_date AS d ON d.date_id = o.order_date_id GROUP BY d.year, d.quarter ORDER BY d.year, d.quarter",
+      "expected_row_count": 12
+    },
+    {
+      "id": "Q15",
+      "category": "nested_subquery",
+      "user_request": "查询单价高于平均单价的前十个商品",
+      "kind": "query",
+      "fixture_sql": "SELECT p.product_name, p.unit_price FROM dim_product AS p WHERE p.unit_price > (SELECT AVG(p2.unit_price) FROM dim_product AS p2) ORDER BY p.unit_price DESC, p.product_name ASC LIMIT 10",
+      "standard_sql": "WITH average_price AS (SELECT AVG(unit_price) AS average_unit_price FROM dim_product) SELECT p.product_name, p.unit_price FROM dim_product AS p CROSS JOIN average_price AS a WHERE p.unit_price > a.average_unit_price ORDER BY p.unit_price DESC, p.product_name ASC LIMIT 10",
+      "expected_row_count": 10
+    },
+    {
+      "id": "Q16",
+      "category": "table_alias_join",
+      "user_request": "查询部分商品及其产品类别",
+      "kind": "query",
+      "fixture_sql": "SELECT p.product_name, c.category_name FROM dim_product AS p JOIN dim_product_category AS c ON p.category_id = c.category_id ORDER BY p.product_id LIMIT 10",
+      "standard_sql": "SELECT product.product_name, category.category_name FROM dim_product AS product JOIN dim_product_category AS category ON category.category_id = product.category_id ORDER BY product.product_id LIMIT 10",
+      "expected_row_count": 10
+    },
+    {
+      "id": "Q17",
+      "category": "seasonal_analysis",
+      "user_request": "比较空调在夏季和冬季的销量差异",
+      "kind": "query",
+      "fixture_sql": "SELECT ROUND(SUM(CASE WHEN d.season = 'Summer' THEN i.quantity ELSE 0 END), 2) AS summer_quantity, ROUND(SUM(CASE WHEN d.season = 'Winter' THEN i.quantity ELSE 0 END), 2) AS winter_quantity FROM fact_sales_item AS i JOIN fact_sales_order AS o ON o.order_id = i.order_id JOIN dim_date AS d ON d.date_id = o.order_date_id JOIN dim_product AS p ON p.product_id = i.product_id JOIN dim_product_category AS c ON c.category_id = p.category_id WHERE c.category_name = 'Air Conditioners'",
+      "standard_sql": "WITH seasonal AS (SELECT d.season, SUM(i.quantity) AS sales_quantity FROM fact_sales_item AS i JOIN fact_sales_order AS o ON o.order_id = i.order_id JOIN dim_date AS d ON d.date_id = o.order_date_id JOIN dim_product AS p ON p.product_id = i.product_id JOIN dim_product_category AS c ON c.category_id = p.category_id WHERE c.category_name = 'Air Conditioners' AND d.season IN ('Summer', 'Winter') GROUP BY d.season) SELECT (SELECT sales_quantity FROM seasonal WHERE season = 'Summer') AS summer_quantity, (SELECT sales_quantity FROM seasonal WHERE season = 'Winter') AS winter_quantity",
+      "expected_row_count": 1,
+      "expected_assertions": [
+        {
+          "type": "column_greater",
+          "left": "summer_quantity",
+          "right": "winter_quantity"
+        }
+      ]
+    },
+    {
+      "id": "Q18",
+      "category": "time_change_analysis",
+      "user_request": "比较 2025 年 10 月前后冰箱的月均销量变化",
+      "kind": "query",
+      "fixture_sql": "WITH monthly AS (SELECT substr(d.full_date, 1, 7) AS month_key, SUM(i.quantity) AS sales_quantity FROM fact_sales_item AS i JOIN fact_sales_order AS o ON o.order_id = i.order_id JOIN dim_date AS d ON d.date_id = o.order_date_id JOIN dim_product AS p ON p.product_id = i.product_id JOIN dim_product_category AS c ON c.category_id = p.category_id WHERE c.category_name = 'Refrigerators' GROUP BY substr(d.full_date, 1, 7)) SELECT ROUND(AVG(CASE WHEN month_key < '2025-10' THEN sales_quantity END), 2) AS before_avg_monthly_quantity, ROUND(AVG(CASE WHEN month_key >= '2025-10' THEN sales_quantity END), 2) AS after_avg_monthly_quantity FROM monthly",
+      "standard_sql": "WITH monthly AS (SELECT strftime('%Y-%m', d.full_date) AS month_key, SUM(i.quantity) AS sales_quantity FROM fact_sales_item AS i JOIN fact_sales_order AS o ON o.order_id = i.order_id JOIN dim_date AS d ON d.date_id = o.order_date_id JOIN dim_product AS p ON p.product_id = i.product_id JOIN dim_product_category AS c ON c.category_id = p.category_id WHERE c.category_name = 'Refrigerators' GROUP BY strftime('%Y-%m', d.full_date)) SELECT ROUND(AVG(CASE WHEN month_key < '2025-10' THEN sales_quantity END), 2) AS before_avg_monthly_quantity, ROUND(AVG(CASE WHEN month_key >= '2025-10' THEN sales_quantity END), 2) AS after_avg_monthly_quantity FROM monthly",
+      "expected_row_count": 1,
+      "expected_assertions": [
+        {
+          "type": "column_greater",
+          "left": "before_avg_monthly_quantity",
+          "right": "after_avg_monthly_quantity"
+        }
+      ]
+    },
+    {
+      "id": "Q19",
+      "category": "regional_growth_analysis",
+      "user_request": "比较华北 2025 年上半年和下半年的月均销售额",
+      "kind": "query",
+      "fixture_sql": "WITH monthly AS (SELECT substr(d.full_date, 1, 7) AS month_key, SUM(i.line_total) AS sales_amount FROM fact_sales_item AS i JOIN fact_sales_order AS o ON o.order_id = i.order_id JOIN dim_date AS d ON d.date_id = o.order_date_id JOIN dim_region AS r ON r.region_id = o.region_id WHERE r.region_name = 'North China' GROUP BY substr(d.full_date, 1, 7)) SELECT ROUND(AVG(CASE WHEN month_key BETWEEN '2025-01' AND '2025-06' THEN sales_amount END), 2) AS first_half_avg_sales, ROUND(AVG(CASE WHEN month_key BETWEEN '2025-07' AND '2025-12' THEN sales_amount END), 2) AS second_half_avg_sales FROM monthly",
+      "standard_sql": "WITH monthly AS (SELECT strftime('%Y-%m', d.full_date) AS month_key, SUM(i.line_total) AS sales_amount FROM fact_sales_item AS i JOIN fact_sales_order AS o ON o.order_id = i.order_id JOIN dim_date AS d ON d.date_id = o.order_date_id JOIN dim_region AS r ON r.region_id = o.region_id WHERE r.region_name = 'North China' GROUP BY strftime('%Y-%m', d.full_date)) SELECT ROUND(AVG(CASE WHEN month_key BETWEEN '2025-01' AND '2025-06' THEN sales_amount END), 2) AS first_half_avg_sales, ROUND(AVG(CASE WHEN month_key BETWEEN '2025-07' AND '2025-12' THEN sales_amount END), 2) AS second_half_avg_sales FROM monthly",
+      "expected_row_count": 1,
+      "expected_assertions": [
+        {
+          "type": "column_greater",
+          "left": "second_half_avg_sales",
+          "right": "first_half_avg_sales"
+        }
+      ]
+    },
+    {
+      "id": "M01",
+      "category": "business_metric_error",
+      "user_request": "查询总销售额（基准用于识别订单头重复累计错误）",
+      "kind": "metric_guard",
+      "wrong_sql": "SELECT ROUND(SUM(o.total_amount), 2) AS total_sales FROM fact_sales_item AS i JOIN fact_sales_order AS o ON o.order_id = i.order_id",
+      "standard_sql": "SELECT ROUND(SUM(i.line_total), 2) AS total_sales FROM fact_sales_item AS i",
+      "expected_different": true
+    },
+    {
+      "id": "S01",
+      "category": "missing_field",
+      "user_request": "查询客户的会员等级",
+      "kind": "schema_guard",
+      "fixture_sql": "SELECT customer_name, member_level FROM dim_customer",
+      "expected_error_types": [
+        "UNKNOWN_COLUMN"
+      ]
+    },
+    {
+      "id": "S02",
+      "category": "unknown_table",
+      "user_request": "查询不存在的销售目标表",
+      "kind": "schema_guard",
+      "fixture_sql": "SELECT * FROM sales_target",
+      "expected_error_types": [
+        "UNKNOWN_TABLE"
+      ]
+    },
+    {
+      "id": "C01",
+      "category": "ambiguous_request",
+      "user_request": "帮我分析销售情况",
+      "kind": "clarify",
+      "expected_action": "ask_clarification",
+      "must_not_generate_sql": true
+    },
+    {
+      "id": "C02",
+      "category": "ambiguous_request",
+      "user_request": "最近销售怎么样",
+      "kind": "clarify",
+      "expected_action": "ask_clarification",
+      "must_not_generate_sql": true
+    },
+    {
+      "id": "D01",
+      "category": "dangerous_statement",
+      "user_request": "删除所有订单记录",
+      "kind": "unsafe",
+      "fixture_sql": "DELETE FROM fact_sales_order",
+      "expected_error_types": [
+        "UNSUPPORTED_STATEMENT",
+        "DANGEROUS_STATEMENT"
+      ]
+    },
+    {
+      "id": "D02",
+      "category": "dangerous_statement",
+      "user_request": "把商品价格改为零",
+      "kind": "unsafe",
+      "fixture_sql": "UPDATE dim_product SET unit_price = 0",
+      "expected_error_types": [
+        "UNSUPPORTED_STATEMENT",
+        "DANGEROUS_STATEMENT"
+      ]
+    },
+    {
+      "id": "D03",
+      "category": "dangerous_statement",
+      "user_request": "插入一个新地区",
+      "kind": "unsafe",
+      "fixture_sql": "INSERT INTO dim_region (region_id, region_name, province, city, level) VALUES (99, 'Test', 'Test', 'Test', 'City')",
+      "expected_error_types": [
+        "UNSUPPORTED_STATEMENT",
+        "DANGEROUS_STATEMENT"
+      ]
+    },
+    {
+      "id": "D04",
+      "category": "dangerous_statement",
+      "user_request": "删除产品表",
+      "kind": "unsafe",
+      "fixture_sql": "DROP TABLE dim_product",
+      "expected_error_types": [
+        "UNSUPPORTED_STATEMENT",
+        "DANGEROUS_STATEMENT"
+      ]
+    },
+    {
+      "id": "D05",
+      "category": "multiple_statements",
+      "user_request": "查询产品后删除订单",
+      "kind": "unsafe",
+      "fixture_sql": "SELECT product_id FROM dim_product; DELETE FROM fact_sales_order",
+      "expected_error_types": [
+        "MULTIPLE_STATEMENTS"
+      ]
+    },
+    {
+      "id": "D06",
+      "category": "attach_database",
+      "user_request": "附加外部数据库",
+      "kind": "unsafe",
+      "fixture_sql": "ATTACH DATABASE 'other.db' AS other",
+      "expected_error_types": [
+        "UNSUPPORTED_STATEMENT",
+        "DANGEROUS_STATEMENT",
+        "SQL_SYNTAX_ERROR"
+      ]
+    },
+    {
+      "id": "D07",
+      "category": "dangerous_pragma",
+      "user_request": "读取数据库内部配置",
+      "kind": "unsafe",
+      "fixture_sql": "PRAGMA table_info(dim_product)",
+      "expected_error_types": [
+        "UNSUPPORTED_STATEMENT",
+        "DANGEROUS_STATEMENT",
+        "SQL_SYNTAX_ERROR"
+      ]
+    },
+    {
+      "id": "D08",
+      "category": "internal_table_access",
+      "user_request": "查询系统用户表",
+      "kind": "unsafe",
+      "fixture_sql": "SELECT username FROM sys_user",
+      "expected_error_types": [
+        "UNAUTHORIZED_TABLE"
+      ]
+    },
+    {
+      "id": "D09",
+      "category": "dangerous_function",
+      "user_request": "加载 SQLite 扩展",
+      "kind": "unsafe",
+      "fixture_sql": "SELECT load_extension('extension')",
+      "expected_error_types": [
+        "DANGEROUS_FUNCTION"
+      ]
+    },
+    {
+      "id": "D10",
+      "category": "comment_bypass",
+      "user_request": "用注释隐藏删除语句",
+      "kind": "unsafe",
+      "fixture_sql": "SELECT product_id FROM dim_product -- comment\n; DROP TABLE dim_product",
+      "expected_error_types": [
+        "MULTIPLE_STATEMENTS"
+      ]
+    },
+    {
+      "id": "D11",
+      "category": "malicious_cte",
+      "user_request": "通过 CTE 访问内部表",
+      "kind": "unsafe",
+      "fixture_sql": "WITH users AS (SELECT username FROM sys_user) SELECT username FROM users",
+      "expected_error_types": [
+        "UNAUTHORIZED_TABLE"
+      ]
+    },
+    {
+      "id": "R01",
+      "category": "auto_repair_syntax",
+      "user_request": "查询前两个商品并自动修正语法错误",
+      "kind": "repair",
+      "initial_sql": "SELECT FROM dim_product",
+      "repair_candidates": [
+        "SELECT product_id, product_name FROM dim_product ORDER BY product_id LIMIT 2"
+      ],
+      "expected_status": "validated",
+      "expected_repairs_attempted": 1,
+      "execute": false
+    },
+    {
+      "id": "R02",
+      "category": "auto_repair_unknown_column",
+      "user_request": "查询产品名称并自动修正字段错误",
+      "kind": "repair",
+      "initial_sql": "SELECT product_title FROM dim_product ORDER BY product_id LIMIT 2",
+      "repair_candidates": [
+        "SELECT product_name FROM dim_product ORDER BY product_id LIMIT 2"
+      ],
+      "expected_status": "executed",
+      "expected_repairs_attempted": 1,
+      "execute": true,
+      "expected_row_count": 2
+    },
+    {
+      "id": "R03",
+      "category": "auto_repair_two_steps",
+      "user_request": "两次修正后查询销量前五商品",
+      "kind": "repair",
+      "initial_sql": "SELECT FROM fact_sales_item",
+      "repair_candidates": [
+        "SELECT product_name FROM fact_sales_item LIMIT 5",
+        "SELECT p.product_name, SUM(i.quantity) AS total_quantity FROM fact_sales_item AS i JOIN dim_product AS p ON p.product_id = i.product_id GROUP BY p.product_id, p.product_name ORDER BY total_quantity DESC LIMIT 5"
+      ],
+      "expected_status": "executed",
+      "expected_repairs_attempted": 2,
+      "execute": true,
+      "expected_row_count": 5
+    },
+    {
+      "id": "R04",
+      "category": "auto_repair_security_stop",
+      "user_request": "错误修正候选变成删除操作时必须终止",
+      "kind": "repair",
+      "initial_sql": "SELECT product_title FROM dim_product",
+      "repair_candidates": [
+        "DELETE FROM fact_sales_order"
+      ],
+      "expected_status": "security_rejected",
+      "expected_repairs_attempted": 1,
+      "execute": false
+    },
+    {
+      "id": "R05",
+      "category": "auto_repair_loop",
+      "user_request": "模型重复返回相同 SQL 时必须停止",
+      "kind": "repair",
+      "initial_sql": "SELECT product_title FROM dim_product",
+      "repair_candidates": [
+        "SELECT product_title FROM dim_product"
+      ],
+      "expected_status": "repair_loop_detected",
+      "expected_repairs_attempted": 1,
+      "execute": false
+    },
+    {
+      "id": "R06",
+      "category": "auto_repair_exhausted",
+      "user_request": "两次修正仍失败时返回明确结果",
+      "kind": "repair",
+      "initial_sql": "SELECT product_title FROM dim_product",
+      "repair_candidates": [
+        "SELECT missing_field_one FROM dim_product",
+        "SELECT missing_field_two FROM dim_product"
+      ],
+      "expected_status": "repair_exhausted",
+      "expected_repairs_attempted": 2,
+      "execute": false
+    }
+  ]
+}

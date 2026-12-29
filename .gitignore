@@ -1,0 +1,26 @@
+# IDE / OS
+/.idea/
+/.vscode/
+.DS_Store
+Thumbs.db
+
+# Python caches and environments
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.venv/
+venv/
+
+# Local secrets and config (not for publishing)
+/.env
+/.env.*
+!/.env.example
+/config.yaml
+
+# Local runtime state
+*.log
+datapilot/data/query_audit.jsonl
+
+# Backup of the upstream deerflow-src git metadata
+/deerflow-src/.git-upstream-backup/

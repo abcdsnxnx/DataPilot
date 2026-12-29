@@ -2,7 +2,7 @@
 
 > 验收日期：2026-12-28  
 > 阶段范围：打通 DeerFlow 原生单 Agent 的 DataPilot Text-to-SQL 工具调用链路。  
-> 运行环境：Python 3.13.12，解释器 `C:\Users\ZJJ\.conda\envs\langchain1.2\python.exe`。  
+> 运行环境：历史验收使用 Python 3.13.12。
 > 数据库：`datapilot/data/sales_demo.db`，SQLite 3.54.1。  
 > 重要说明：当前环境没有可用模型 API 配置，且缺少 DeerFlow 完整运行所需的 `sqlalchemy`、`aiosqlite`，因此本报告中的五个业务 SQL 是离线集成测试夹具，不是真实大模型生成的 SQL；本阶段未完成真实 LLM 的完整服务端端到端验证。
 
@@ -149,7 +149,7 @@ dependencies = [
 若在全新的 DataPilot 环境中安装，可使用：
 
 ```powershell
-& 'C:\Users\ZJJ\.conda\envs\langchain1.2\python.exe' -m pip install -e .
+python -m pip install -e .
 ```
 
 该命令本轮未执行；当前 `pyproject.toml` 仅用于声明 DataPilot 自身的最小依赖。
@@ -212,7 +212,7 @@ Gateway 默认地址为 `http://localhost:8001`。本报告不将上述启动说
 实际执行：
 
 ```powershell
-& 'C:\Users\ZJJ\.conda\envs\langchain1.2\python.exe' -m py_compile `
+python -m py_compile `
   datapilot\extension.py `
   datapilot\tests\test_text_to_sql_integration.py
 ```
@@ -224,7 +224,7 @@ Gateway 默认地址为 `http://localhost:8001`。本报告不将上述启动说
 实际执行：
 
 ```powershell
-& 'C:\Users\ZJJ\.conda\envs\langchain1.2\python.exe' -X utf8 `
+python -X utf8 `
   -m unittest discover -s datapilot\tests -v
 ```
 

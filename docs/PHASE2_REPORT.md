@@ -2,7 +2,7 @@
 
 > 验收日期：2026-12-28
 > 阶段范围：`get_database_schema`、`validate_sql`、`execute_readonly_sql` 三个核心工具，以及 DeerFlow 工具注册适配。
-> 运行环境：Python 3.13.12，解释器 `C:\Users\ZJJ\.conda\envs\langchain1.2\python.exe`。
+> 运行环境：历史验收使用 Python 3.13.12。
 > 本阶段未修改 `deerflow-src/` 下的 DeerFlow 核心源码，未进入第三阶段。
 
 ## 一、实际新增和修改的文件
@@ -170,7 +170,7 @@ langchain_core 1.9.6
 在全新环境中可执行：
 
 ```powershell
-& 'C:\Users\ZJJ\.conda\envs\langchain1.2\python.exe' -m pip install "sqlglot==29.0.1"
+python -m pip install "sqlglot==29.0.1"
 ```
 
 `langchain_core` 为 DeerFlow 现有工具生态依赖，本阶段未新增其他重量级依赖，未引入 pandas、图表库或报告框架。
@@ -180,7 +180,7 @@ langchain_core 1.9.6
 ### 1. 语法检查
 
 ```powershell
-& 'C:\Users\ZJJ\.conda\envs\langchain1.2\python.exe' -m py_compile `
+python -m py_compile `
   datapilot\tools\query_tool.py `
   datapilot\tools\sql_validator.py `
   datapilot\tests\test_query_tool.py `
@@ -192,7 +192,7 @@ langchain_core 1.9.6
 ### 2. 完整自动化测试
 
 ```powershell
-& 'C:\Users\ZJJ\.conda\envs\langchain1.2\python.exe' -X utf8 `
+python -X utf8 `
   -m unittest discover -s datapilot\tests -v
 ```
 

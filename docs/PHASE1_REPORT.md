@@ -74,11 +74,11 @@ erDiagram
 
 ## 五、数据库初始化命令
 
-当前机器上 `py` 启动器未注册解释器（`py -0p` 提示 No installed Pythons），因此使用实际的 Conda 环境解释器（Python 3.13.12）：
+命令均在仓库根目录执行。以下以通用的 `python` 命令为例；在已同步的 DeerFlow
+后端虚拟环境中，可将其替换为 `deerflow-src\backend\.venv\Scripts\python.exe`：
 
 ```powershell
-cd "C:\Users\ZJJ\Desktop\基于 DeerFlow 二次开发 DataPilot 企业智能数据分析 Agent"
-C:\Users\ZJJ\.conda\envs\langchain1.2\python.exe datapilot\data\init_db.py --db-path datapilot\data\sales_demo.db --reset
+python datapilot\data\init_db.py --db-path datapilot\data\sales_demo.db --reset
 ```
 
 行为说明：
@@ -91,8 +91,8 @@ C:\Users\ZJJ\.conda\envs\langchain1.2\python.exe datapilot\data\init_db.py --db-
 ## 六、测试命令与实际结果
 
 ```powershell
-C:\Users\ZJJ\.conda\envs\langchain1.2\python.exe -m py_compile datapilot/data/seed_data.py datapilot/data/init_db.py datapilot/tests/test_seed_data.py
-C:\Users\ZJJ\.conda\envs\langchain1.2\python.exe -m unittest discover -s datapilot/tests -v
+python -m py_compile datapilot/data/seed_data.py datapilot/data/init_db.py datapilot/tests/test_seed_data.py
+python -m unittest discover -s datapilot/tests -v
 ```
 
 实际结果（最终代码，2026-12-28）：

@@ -1,0 +1,17 @@
+# Copy this file to:
+# deerflow-src/.deer-flow/users/default/agents/datapilot-sales/config.yaml
+# The destination directory is ignored by Git.
+name: datapilot-sales
+display_name: DataPilot 销售分析
+description: DataPilot 受控销售数据库的单 Agent 只读分析助手
+model: qwen-plus
+tool_groups:
+  - datapilot
+mcp_plugins: []
+skills:
+  - datapilot-sales-analytics
+allowed_subagents: []
+memory_enabled: false
+model_settings:
+  temperature: 0
+thinking_enabled: false

@@ -1,0 +1,39 @@
+# Copy this file to deerflow-src/config.yaml.
+# The real file is ignored by Git. Keep secrets in deerflow-src/.env.
+config_version: 72
+
+models:
+  - name: qwen-plus
+    display_name: Qwen Plus
+    use: langchain_openai:ChatOpenAI
+    model: qwen-plus
+    api_key: $DASHSCOPE_API_KEY
+    base_url: https://cn-beijing.maas.qianwenaiapi.com/compatible-mode/v1
+    temperature: 0
+    request_timeout: 120.0
+    max_retries: 0
+
+tool_groups:
+  - name: web
+  - name: file:read
+  - name: file:write
+  - name: bash
+  - name: browser
+  - name: computer
+  - name: knowledge
+  - name: datapilot
+
+# Relative paths are resolved from DEER_FLOW_PROJECT_ROOT (deerflow-src).
+skills:
+  path: skills
+  container_path: /mnt/skills
+
+sandbox:
+  use: deerflow.sandbox.local:LocalSandboxProvider
+
+plugins:
+  - name: datapilot
+    use: datapilot.extension:install
+    enabled: true
+    required: false
+    config: {}

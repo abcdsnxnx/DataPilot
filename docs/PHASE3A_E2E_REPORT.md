@@ -12,8 +12,7 @@
 | DeerFlow 版本 | `2.3.0-dev` |
 | `deerflow-harness` | `2.3.0.dev0` |
 | `deerflow-extension-api` | `0.2.16` |
-| DataPilot Python | `3.13.12`，Conda 环境 `langchain1.2` |
-| DataPilot 解释器 | `C:\Users\ZJJ\.conda\envs\langchain1.2\python.exe` |
+| DataPilot Python | `3.13.12`（历史验收环境） |
 | DeerFlow uv Python | `3.12.14` |
 | uv | `0.12.5` |
 | DataPilot `sqlglot` | `29.0.1` |
@@ -184,13 +183,14 @@ Agent 管理接口当前未启用；这不影响 DeerFlow 通过本地文件读�
 
 ```powershell
 $env:DASHSCOPE_API_KEY = "<从安全位置读取，不写入仓库>"
-$env:PYTHONPATH = "C:\Users\ZJJ\Desktop\基于 DeerFlow 二次开发 DataPilot 企业智能数据分析 Agent"
-$env:DEER_FLOW_PROJECT_ROOT = "C:\Users\ZJJ\Desktop\基于 DeerFlow 二次开发 DataPilot 企业智能数据分析 Agent\deerflow-src"
-$env:DEER_FLOW_CONFIG_PATH = "C:\Users\ZJJ\Desktop\基于 DeerFlow 二次开发 DataPilot 企业智能数据分析 Agent\deerflow-src\config.yaml"
-$env:DEER_FLOW_SKILLS_PATH = "C:\Users\ZJJ\Desktop\基于 DeerFlow 二次开发 DataPilot 企业智能数据分析 Agent\deerflow-src\skills"
+$repoRoot = (Get-Location).Path
+$env:PYTHONPATH = $repoRoot
+$env:DEER_FLOW_PROJECT_ROOT = (Join-Path $repoRoot "deerflow-src")
+$env:DEER_FLOW_CONFIG_PATH = (Join-Path $repoRoot "deerflow-src\config.yaml")
+$env:DEER_FLOW_SKILLS_PATH = (Join-Path $repoRoot "deerflow-src\skills")
 $env:DEER_FLOW_AUTH_DISABLED = "1"
 
-cd "C:\Users\ZJJ\Desktop\基于 DeerFlow 二次开发 DataPilot 企业智能数据分析 Agent\deerflow-src\backend"
+cd "deerflow-src\backend"
 uv run --locked uvicorn app.gateway.app:app --host 127.0.0.1 --port 8001
 ```
 
@@ -643,7 +643,7 @@ ext_datapilot_execute_readonly_sql_60ab960cfee1
 实际执行：
 
 ```powershell
-C:\Users\ZJJ\.conda\envs\langchain1.2\python.exe -X utf8 `
+python -X utf8 `
   -m unittest discover -s datapilot\tests
 ```
 

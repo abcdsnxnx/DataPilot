@@ -524,6 +524,8 @@ Gateway，适合直接调用 API。两个命令任选其一。服务就绪后可
 `http://127.0.0.1:3000/workspace` 或 Gateway 文档 `http://127.0.0.1:8001/docs`。
 启用鉴权时，工作台会引导首次配置或登录。
 首次安装前端依赖需要 Node.js 和 Corepack。按 Ctrl+C 停止服务。
+首次完整启动会构建前端，后续启动复用构建，无需在点击页面时临时编译。
+修改前端源码时可加 `-FrontendDev` 使用热重载，或加 `-RebuildFrontend` 重新构建本地运行版本。
 `-LocalDemo` 关闭鉴权，让本机请求使用配置模板对应的 `default` 用户。
 日常使用可省略此参数，保留 Gateway 的鉴权设置。
 

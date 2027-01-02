@@ -1,6 +1,8 @@
 param(
     [switch]$BackendOnly,
-    [switch]$LocalDemo
+    [switch]$LocalDemo,
+    [switch]$FrontendDev,
+    [switch]$RebuildFrontend
 )
 
 $ErrorActionPreference = 'Stop'
@@ -105,15 +107,41 @@ try {
     Wait-ServiceReady $backend "$gatewayUrl/health/ready"
 
     if (-not $BackendOnly) {
-        $frontend = Start-Job -Name 'DeerFlow frontend' -ArgumentList $frontendDir, $node, $gatewayUrl -ScriptBlock {
-            param($directory, $nodeExe, $gateway)
+        if (-not $FrontendDev) {
+            # A frontend change on another checkout invalidates the cached build.
+            $frontendRevision = & git -C $repoRoot rev-parse 'HEAD:deerflow-src/frontend'
+            if ($LASTEXITCODE -ne 0) { throw 'Cannot identify the frontend revision. Run from the Git checkout.' }
+            $buildId = Join-Path $frontendDir '.next/BUILD_ID'
+            $buildRevision = Join-Path $frontendDir '.next/datapilot-frontend-revision'
+            if ($RebuildFrontend -or -not (Test-Path -LiteralPath $buildId) -or
+                -not (Test-Path -LiteralPath $buildRevision) -or
+                (Get-Content -LiteralPath $buildRevision -Raw).Trim() -ne $frontendRevision) {
+                Write-Host 'Building the frontend. Later starts reuse this build.'
+                if (Test-Path -LiteralPath $buildRevision) {
+                    Remove-Item -LiteralPath $buildRevision
+                }
+                Push-Location -LiteralPath $frontendDir
+                try {
+                    & $node node_modules/next/dist/bin/next build --webpack
+                    if ($LASTEXITCODE -ne 0) { throw 'Frontend build failed. See the output above.' }
+                    & $node scripts/build-search-index.mjs
+                    if ($LASTEXITCODE -ne 0) { throw 'Frontend search index build failed. See the output above.' }
+                    Set-Content -LiteralPath $buildRevision -Value $frontendRevision
+                } finally {
+                    Pop-Location
+                }
+            }
+        }
+        $frontend = Start-Job -Name 'DeerFlow frontend' -ArgumentList $frontendDir, $node, $gatewayUrl, $FrontendDev.IsPresent -ScriptBlock {
+            param($directory, $nodeExe, $gateway, $development)
             Set-Location -LiteralPath $directory
             $env:DEER_FLOW_INTERNAL_GATEWAY_BASE_URL = $gateway
-            & $nodeExe scripts/dev.mjs --hostname 127.0.0.1 --port 3000 2>&1 |
+            $command = if ($development) { @('scripts/dev.mjs') } else { @('node_modules/next/dist/bin/next', 'start') }
+            & $nodeExe @command --hostname 127.0.0.1 --port 3000 2>&1 |
                 ForEach-Object { $_.ToString() }
         }
         $services += $frontend
-        Write-Host 'Preparing the workspace. The first compilation can take a minute.'
+        Write-Host 'Preparing the workspace.'
         Wait-ServiceReady $frontend "$frontendUrl/workspace" 60
         Write-Host "Workspace ready at $frontendUrl/workspace"
     }

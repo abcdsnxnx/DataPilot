@@ -520,8 +520,9 @@ deerflow-src/.deer-flow/users/default/agents/datapilot-sales/SOUL.md
 ```
 
 `run.bat` 同时启动 Gateway 和 DeerFlow 前端。`start_backend.bat` 只启动
-Gateway，适合直接调用 API。两个命令任选其一。服务就绪后可访问前端
-`http://127.0.0.1:3000` 或 Gateway 文档 `http://127.0.0.1:8001/docs`。
+Gateway，适合直接调用 API。两个命令任选其一。服务就绪后可打开 DeerFlow 工作台
+`http://127.0.0.1:3000/workspace` 或 Gateway 文档 `http://127.0.0.1:8001/docs`。
+启用鉴权时，工作台会引导首次配置或登录。
 首次安装前端依赖需要 Node.js 和 Corepack。按 Ctrl+C 停止服务。
 `-LocalDemo` 关闭鉴权，让本机请求使用配置模板对应的 `default` 用户。
 日常使用可省略此参数，保留 Gateway 的鉴权设置。

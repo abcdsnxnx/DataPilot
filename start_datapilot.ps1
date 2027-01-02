@@ -35,12 +35,14 @@ function Assert-ServiceRunning($service) {
     }
 }
 
-function Wait-ServiceReady($service, [string]$url) {
+function Wait-ServiceReady($service, [string]$url, [int]$requestTimeout = 3) {
     $timer = [System.Diagnostics.Stopwatch]::StartNew()
     while ($timer.Elapsed.TotalSeconds -lt 120) {
         Assert-ServiceRunning $service
         try {
-            Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec 3 | Out-Null
+            $remainingSeconds = [Math]::Max(1, [Math]::Ceiling(120 - $timer.Elapsed.TotalSeconds))
+            $timeout = [Math]::Min($requestTimeout, $remainingSeconds)
+            Invoke-WebRequest -Uri $url -UseBasicParsing -TimeoutSec $timeout | Out-Null
             return
         } catch {
             Start-Sleep -Milliseconds 500
@@ -111,8 +113,9 @@ try {
                 ForEach-Object { $_.ToString() }
         }
         $services += $frontend
-        Wait-ServiceReady $frontend "$frontendUrl/"
-        Write-Host "Frontend ready at $frontendUrl"
+        Write-Host 'Preparing the workspace. The first compilation can take a minute.'
+        Wait-ServiceReady $frontend "$frontendUrl/workspace" 60
+        Write-Host "Workspace ready at $frontendUrl/workspace"
     }
     Write-Host "Gateway ready at $gatewayUrl/docs"
     Write-Host 'Press Ctrl+C to stop.'
